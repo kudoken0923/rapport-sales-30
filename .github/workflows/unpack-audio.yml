@@ -1,0 +1,29 @@
+name: Unpack audio
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  unpack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unpack audio archive
+        run: |
+          set -eux
+          cat rapport-audio.zip.part-aa rapport-audio.zip.part-ab > /tmp/rapport-audio.zip
+          unzip -q /tmp/rapport-audio.zip
+          ls -R upload | head -n 20
+          mkdir -p audio
+          cp upload/audio/*.mp3 audio/
+          cp upload/voice.js voice.js
+          cp upload/index.html index.html
+          rm -rf upload rapport-audio.zip.part-aa rapport-audio.zip.part-ab .github/workflows/unpack-audio.yml
+          test "$(ls audio/*.mp3 | wc -l)" -eq 91
+          ls audio | wc -l
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Add Helio audio files (91 mp3) and update voice.js / index.html"
+          git push
