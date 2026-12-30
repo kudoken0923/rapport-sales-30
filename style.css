@@ -20,7 +20,7 @@
 .voice-status:empty{margin:0;min-height:0}
 .voice-field{display:none;margin-top:10px}
 .lesson-wrap.voice-on .voice-field{display:block}
-@media(max-width:480px){.voice-toggle{max-width:none}.voice-toggle button{font-size:14px;padding:10px 4px}.voice-actions{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}.voice-actions .voice-btn{padding:10px 4px;font-size:14px}.voice-panel{padding:14px}}
+@media(max-width:480px){.voice-toggle{max-width:none}.voice-toggle button{font-size:14px;padding:10px 4px}.voice-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}.voice-actions .voice-btn{padding:10px 4px;font-size:14px}.voice-panel{padding:14px}}
 
 /* 相手を読むパネル＋ホーム差別化訴求 */
 .home-diff{margin:16px 0}

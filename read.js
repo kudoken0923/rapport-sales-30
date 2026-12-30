@@ -3,13 +3,8 @@
 (function () {
   'use strict';
   var KEY = 'rapport-read-v1';
-  var Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
   var silenceTimer = null;
   var panelAudio = null;
-  var readRecog = null;
-  var readListening = false;
-  var readTimer = null;
-  var lastInterimAt = 0;
 
   var CANDIDATES = [
     'いまのやり方で、一つだけ変えられるとしたら、どこを変えたいですか？',
@@ -54,7 +49,6 @@
       '<label class="field-label" for="read-' + name + '">' + label + '</label>' +
       '<p class="small muted read-hint">' + hint + '</p>' +
       '<textarea id="read-' + name + '" data-read-field="' + name + '" maxlength="1000" placeholder="今日のシチュエーションに当てはめて書く">' + esc(value) + '</textarea>' +
-      '<div class="voice-field read-voice"><button type="button" class="btn secondary sm voice-btn" data-read-speak="' + name + '">🎤 この欄に話す</button></div>' +
       '</div>';
   }
 
@@ -85,7 +79,6 @@
       }).join('') +
       '</div>' +
       '<textarea id="read-question" data-read-field="question" maxlength="1000" placeholder="自分の言葉で一問を書く">' + esc(rec.question) + '</textarea>' +
-      '<div class="voice-field read-voice"><button type="button" class="btn secondary sm voice-btn" data-read-speak="question">🎤 この欄に話す</button></div>' +
       '</div>' +
       '<div class="read-silence">' +
       '<div><strong>黙って待つ練習</strong><p class="small muted read-hint">一問を聞いたら、すぐに補足しない。5秒だけ黙って、相手の言葉を待ちます。</p></div>' +
@@ -126,76 +119,6 @@
       });
     }
   });
-
-  function speakIntoRead(name, btn) {
-    var field = document.getElementById('read-' + name);
-    var panel = btn.closest('.read-panel');
-    var status = panel && panel.querySelector('.read-listen-status');
-    if (!field) return;
-    if (readListening) { if (status) status.textContent = '聞き取り中です…話してください。'; return; }
-    if (!Recognition) {
-      if (status) status.textContent = 'このブラウザでは音声入力に対応していません。テキスト入力をご利用ください。';
-      return;
-    }
-    var rec;
-    try { rec = new Recognition(); } catch (e) {
-      if (status) status.textContent = 'このブラウザでは音声入力に対応していません。テキスト入力をご利用ください。';
-      return;
-    }
-    readRecog = rec;
-    rec.lang = 'ja-JP';
-    rec.interimResults = true;
-    rec.continuous = false;
-    rec.maxAlternatives = 1;
-    readListening = true;
-    if (status) status.textContent = '聞き取り中です…話してください。';
-    var gotResult = false;
-    function finish(msg) {
-      if (readTimer) { clearTimeout(readTimer); readTimer = null; }
-      readListening = false;
-      if (readRecog === rec) readRecog = null;
-      if (msg && status) status.textContent = msg;
-    }
-    readTimer = setTimeout(function () {
-      try { rec.abort(); } catch (e) {}
-      finish('音声が聞き取れませんでした。もう一度押すか、テキスト入力をご利用ください。');
-    }, 8000);
-    rec.onresult = function (ev) {
-      var interim = '', finalText = '';
-      for (var i = ev.resultIndex; i < ev.results.length; i++) {
-        if (ev.results[i].isFinal) finalText += ev.results[i][0].transcript;
-        else interim += ev.results[i][0].transcript;
-      }
-      if (interim && status) {
-        var now = Date.now();
-        if (now - lastInterimAt > 300) { lastInterimAt = now; status.textContent = '聞き取り中：' + interim; }
-      }
-      if (finalText) {
-        gotResult = true;
-        field.value = (field.value + finalText).slice(0, 1000);
-        field.dispatchEvent(new Event('input', { bubbles: true }));
-        finish('欄に入力しました。確認・修正してください。');
-        try { rec.stop(); } catch (e) {}
-      }
-    };
-    rec.onerror = function (ev) {
-      if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') {
-        finish('マイクの許可が得られませんでした。テキスト入力をご利用ください。');
-      } else if (ev.error === 'network') {
-        finish('音声入力の通信でエラーが発生しました。テキスト入力をご利用ください。');
-      } else if (ev.error !== 'aborted') {
-        finish('音声が聞き取れませんでした。もう一度押すか、テキスト入力をご利用ください。');
-      } else {
-        finish(gotResult ? null : '停止しました。');
-      }
-    };
-    rec.onend = function () {
-      if (readListening) finish(gotResult ? null : '聞き取りを終了しました。もう一度押すか、テキスト入力をご利用ください。');
-    };
-    try { rec.start(); } catch (e) {
-      finish('音声入力を開始できませんでした。テキスト入力をご利用ください。');
-    }
-  }
 
   function startSilence(btn) {
     var panel = btn.closest('.read-panel');
@@ -246,8 +169,6 @@
       }
       return;
     }
-    var speakBtn = e.target.closest('[data-read-speak]');
-    if (speakBtn && !speakBtn.disabled) { speakIntoRead(speakBtn.dataset.readSpeak, speakBtn); return; }
     var silenceBtn = e.target.closest('[data-read-silence]');
     if (silenceBtn && !silenceBtn.disabled) { startSilence(silenceBtn); return; }
     var listenBtn = e.target.closest('[data-read-listen]');
@@ -257,9 +178,6 @@
   window.addEventListener('hashchange', function () {
     if (silenceTimer) { clearInterval(silenceTimer); silenceTimer = null; }
     if (panelAudio) { try { panelAudio.pause(); } catch (e) {} panelAudio = null; }
-    if (readTimer) { clearTimeout(readTimer); readTimer = null; }
-    if (readRecog) { try { readRecog.abort(); } catch (e) {} readRecog = null; }
-    readListening = false;
   });
 
   var app = document.getElementById('app');
