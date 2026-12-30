@@ -1,0 +1,49 @@
+/* 使いやすさ改善（配色は墨色×生成り×真鍮のまま） */
+/* 押しやすいタップ領域（44px目安） */
+.btn.sm{min-height:44px;padding:10px 16px}
+.back-link{padding:10px 8px 14px;margin-left:-8px}
+.text-button{padding:10px 4px}
+.quiet{padding:8px 4px}
+.mobile-nav button{min-height:52px}
+.timer button{padding:9px 10px}
+.rate{min-width:52px;min-height:48px}
+/* 文字数カウンタは圧になるので隠す（上限4000は十分大きい） */
+.count{display:none}
+/* 次へ進むボタンを画面下に固定し、長いページでも迷わない */
+.actionbar{position:sticky;bottom:76px;z-index:15;background:rgba(243,238,227,.94);border:1px solid var(--border);border-radius:14px;padding:12px;box-shadow:var(--shadow)}
+@media(min-width:761px){.actionbar{bottom:16px}}
+/* 任意・目安の表示 */
+.ux-optional{display:inline-block;font-size:.75rem;font-weight:700;color:var(--accent);background:#ece2cc;border-radius:999px;padding:2px 10px;margin-left:8px;vertical-align:middle;white-space:nowrap}
+.ux-note{font-size:.86rem;color:var(--muted);margin:0 0 12px}
+/* 折りたたみ（決める／払う、振り返り、ホーム訴求） */
+.ux-details{border:1px solid var(--border);border-radius:12px;background:#fdfaf2;padding:12px 16px;margin:14px 0}
+.ux-details>summary{cursor:pointer;font-weight:700;color:var(--ink);padding:6px 0;min-height:36px}
+.ux-details>summary::marker{color:var(--accent)}
+.read-panel .ux-details{margin-top:16px}
+.read-reflect.ux-collapsed{padding:0;border:0;background:transparent;box-shadow:none}
+.read-reflect .ux-details{margin:0}
+/* ホーム訴求は最初の一手の後に置き、短く */
+.home-diff{margin:16px 0}
+/* モバイル：コースは2列のまま（1列だと30日分が長すぎる） */
+@media(max-width:390px){
+  .day-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .day-card{min-height:108px;padding:12px}
+  .day-card strong{font-size:.88rem}
+  .stats{grid-template-columns:repeat(3,1fr)}
+  .stat:last-child{grid-column:auto}
+  .stat{padding:11px 8px}
+  .stat strong{font-size:1.22rem}
+  .hero{grid-template-columns:minmax(0,1fr) 84px}
+  .hero-circle{display:grid;width:84px;height:84px}
+  .actionbar .btn{width:auto}
+  .actionbar{flex-wrap:nowrap}
+  .actionbar .small{display:none}
+}
+/* 復習バッジ（モバイル） */
+.ux-badge{display:inline-block;min-width:20px;padding:0 6px;border-radius:999px;background:#c9a86a;color:#241c10;font-size:.72rem;font-weight:800;line-height:20px;margin-left:4px;vertical-align:middle}
+/* トップバーの設定入口（モバイルでも記録・設定へ行ける） */
+.ux-settings-btn{background:transparent;color:var(--muted);font-size:.82rem;font-weight:700;padding:10px 6px;white-space:nowrap}
+@media(min-width:761px){.ux-settings-btn{display:none}}
+/* 回答欄は最初から大きすぎない */
+textarea{min-height:110px}
+.read-field textarea{min-height:56px}
