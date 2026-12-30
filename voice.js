@@ -1,4 +1,6 @@
 // 音声で会話しながら学ぶモード（既存の進捗・回答保存には触れず、UIだけを追加する）
+// iOS Safari対策: タップ直下で同期的にspeakする／長文は文単位に分割してキュー再生する／
+// voiceschangedで日本語ボイスを拾う／utteranceへの参照を保持する（GCで無音になる問題の回避）
 (function () {
   'use strict';
   var Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -7,6 +9,20 @@
   try { if (localStorage.getItem('rapport-learn-mode') === 'voice') mode = 'voice'; } catch (e) {}
   var recognition = null;
   var listening = false;
+  var jaVoice = null;
+  var utterances = [];
+  var speakGen = 0;
+  var primed = false;
+
+  function pickVoice() {
+    if (!canSpeak) return;
+    var voices = window.speechSynthesis.getVoices() || [];
+    jaVoice = voices.filter(function (v) { return v.lang && v.lang.replace('_', '-').indexOf('ja') === 0; })[0] || null;
+  }
+  if (canSpeak) {
+    pickVoice();
+    window.speechSynthesis.addEventListener('voiceschanged', pickVoice);
+  }
 
   function statusEl() { return document.querySelector('.voice-status'); }
   function setStatus(msg) { var el = statusEl(); if (el) el.textContent = msg || ''; }
@@ -21,6 +37,8 @@
   }
 
   function stopAll(quiet) {
+    speakGen++;
+    utterances = [];
     if (canSpeak) window.speechSynthesis.cancel();
     if (recognition && listening) { try { recognition.stop(); } catch (e) {} }
     listening = false;
@@ -36,20 +54,91 @@
     return clone.textContent.replace(/\s+/g, ' ').trim();
   }
 
+  // iOSでは長文を1つのutteranceで読むと無音・途中停止になりやすいので、文単位（最大約70字）に分割する
+  function splitSentences(text) {
+    var parts = text.match(/[^。！？!?]+[。！？!?]?/g) || [];
+    var chunks = [];
+    parts.forEach(function (part) {
+      var s = part.trim();
+      while (s.length > 70) {
+        var cut = s.lastIndexOf('、', 70);
+        if (cut < 20) cut = 70;
+        chunks.push(s.slice(0, cut + 1));
+        s = s.slice(cut + 1).trim();
+      }
+      if (s) chunks.push(s);
+    });
+    return chunks;
+  }
+
+  // 初回タップ（音声モード切替）時に無音の短いutteranceで音声エンジンを解錠する
+  function primeSpeech() {
+    if (!canSpeak || primed) return;
+    primed = true;
+    pickVoice();
+    try {
+      window.speechSynthesis.resume();
+      var u = new SpeechSynthesisUtterance('。');
+      u.lang = 'ja-JP';
+      u.volume = 0;
+      if (jaVoice) u.voice = jaVoice;
+      utterances.push(u);
+      window.speechSynthesis.speak(u);
+    } catch (e) {}
+  }
+
   function listen() {
     if (!canSpeak) { setStatus(unsupportedMsg()); return; }
-    stopAll(true);
     var text = speakText();
     if (!text) { setStatus('読み上げる内容がありません。'); return; }
-    var u = new SpeechSynthesisUtterance(text);
-    u.lang = 'ja-JP';
-    u.rate = 0.95;
-    var ja = window.speechSynthesis.getVoices().filter(function (v) { return v.lang && v.lang.indexOf('ja') === 0; })[0];
-    if (ja) u.voice = ja;
-    u.onend = u.onerror = function () { setStopEnabled(false); setStatus('読み上げが終わりました。「話す」で答えてみましょう。'); };
-    window.speechSynthesis.speak(u);
+    var synth = window.speechSynthesis;
+    var gen = ++speakGen;
+    // ここから先はタップ直下で同期的に実行する（非同期を挟むとiOSでブロックされる）
+    if (synth.speaking || synth.pending) synth.cancel();
+    synth.resume();
+    pickVoice();
+    utterances = [];
+    var chunks = splitSentences(text);
+    var remaining = chunks.length;
+    var started = false;
+    setStatus('読み上げを開始しています…');
     setStopEnabled(true);
-    setStatus('読み上げ中です…「停止」で止められます。');
+    chunks.forEach(function (chunk) {
+      var u = new SpeechSynthesisUtterance(chunk);
+      u.lang = 'ja-JP';
+      u.rate = 0.95;
+      u.pitch = 1;
+      u.volume = 1;
+      if (jaVoice) u.voice = jaVoice;
+      u.onstart = function () {
+        if (gen !== speakGen || started) return;
+        started = true;
+        setStatus('読み上げ中です…「停止」で止められます。');
+      };
+      u.onend = function () {
+        if (gen !== speakGen) return;
+        remaining--;
+        if (remaining <= 0) {
+          setStopEnabled(false);
+          setStatus('読み上げが終わりました。「話す」で答えてみましょう。');
+        }
+      };
+      u.onerror = function (ev) {
+        if (gen !== speakGen) return;
+        if (ev.error === 'canceled' || ev.error === 'interrupted') return;
+        remaining--;
+        setStopEnabled(false);
+        setStatus('読み上げでエラーが発生しました（' + (ev.error || '不明') + '）。iPhoneのマナーモードを解除し、音量を上げてから、もう一度「聞く」を押してください。');
+      };
+      utterances.push(u);
+      synth.speak(u);
+    });
+    // 無音のまま開始しない場合に、状態と対処法をユーザーへ伝える
+    setTimeout(function () {
+      if (gen === speakGen && !started && remaining > 0) {
+        setStatus('読み上げが開始されませんでした。iPhoneのマナーモードを解除し、音量を上げてから、もう一度「聞く」を押してください。');
+      }
+    }, 2500);
   }
 
   function speakInto(fieldId) {
@@ -132,7 +221,7 @@
       '<button type="button" data-voice-mode="text" aria-pressed="true">テキストで学ぶ</button>' +
       '<button type="button" data-voice-mode="voice" aria-pressed="false">音声で会話する</button></div>' +
       '<div class="voice-panel" hidden>' +
-      '<p class="voice-guide">「聞く」で問いや解説を聞き、「話す」で答えましょう。認識結果は回答欄に入るので、確認・修正してから次へ進めます。</p>' +
+      '<p class="voice-guide">「聞く」で問いや解説を聞き、「話す」で答えましょう。認識結果は回答欄に入るので、確認・修正してから次へ進めます。音が出ない場合は、iPhoneのマナーモードを解除して音量を上げてください。</p>' +
       '<div class="voice-actions">' +
       '<button type="button" class="btn secondary sm voice-btn" data-voice="listen">🔊 聞く</button>' +
       '<button type="button" class="btn secondary sm voice-btn" data-voice="speak">🎤 話す</button>' +
@@ -156,6 +245,7 @@
     if (modeBtn) {
       mode = modeBtn.dataset.voiceMode;
       try { localStorage.setItem('rapport-learn-mode', mode); } catch (err) {}
+      if (mode === 'voice') primeSpeech();
       applyMode();
       return;
     }
