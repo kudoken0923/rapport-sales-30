@@ -1,7 +1,7 @@
 // 「相手を読む」パネル＋ホーム訴求（Day別データ版）
-// 各Dayのシチュエーションに即して、決める人・払う人・相手の恐れ・今日の一問を考える。
+// 各Dayのシチュエーションに即して、相手像（決める・払うの手がかりを含む）・相手の恐れ・今日の一問を考える。
 // 既存の進捗・回答保存・音声モード（聞く／停止のみ）には触れず、UIだけを追加する。
-// 保存先は従来どおり localStorage の rapport-read-v1（Day別 decider/payer/fear/question）。
+// 保存先は従来どおり localStorage の rapport-read-v1（Day別 fear/question。旧decider/payer値は保持するが表示・入力しない）。
 (function () {
   'use strict';
   var KEY = 'rapport-read-v1';
@@ -171,7 +171,7 @@
     sec.innerHTML =
       '<div class="eyebrow">このトレーニングの違い</div>' +
       '<h2>相手を読むところで終わらせない。売り込まずに選ばれる対話まで。</h2>' +
-      '<p>毎日のレッスンは、その日の場面に即して「決めるのは誰か」「払うのは誰か」「相手が一番恐れていることは何か」を確かめ、提案の話に入る前に一問だけ聞いて、黙って待つ練習から始まります。書いた恐れと一問は、解説と完了画面で振り返れます。</p>' +
+      '<p>毎日のレッスンは、その日の場面に即した相手像で「決めるのは誰か」「払うのは誰か」を確かめたうえで、「相手が一番恐れていることは何か」を考え、提案の話に入る前に一問だけ聞いて、黙って待つ練習から始まります。書いた恐れと一問は、解説と完了画面で振り返れます。</p>' +
       '<p>そのうえで、終盤の4場面——提案の切り出し、価格の見せ方、持ち帰りへの返し方、別れ際の一言——を順番に身につけます。読む力と、選ばれる伝え方。その両方を1日10分で磨く30日間です。</p>';
     hero.parentNode.insertBefore(sec, hero.nextSibling);
   }
@@ -199,13 +199,6 @@
     return step;
   }
 
-  function fieldHTML(name, label, hint, value, placeholder) {
-    return '<div class="read-field">' +
-      '<label class="field-label" for="read-' + name + '">' + label + '</label>' +
-      '<p class="small muted read-hint">' + hint + '</p>' +
-      '<textarea id="read-' + name + '" data-read-field="' + name + '" maxlength="1000" placeholder="' + esc(placeholder) + '">' + esc(value) + '</textarea>' +
-      '</div>';
-  }
   function candidatesHTML(kind, list, current) {
     return '<div class="read-candidates">' +
       list.map(function (c, i) {
@@ -231,8 +224,6 @@
       '<p><strong>今日の相手像</strong></p>' +
       '<p>' + esc(d.partner) + '</p>' +
       '</div>' +
-      fieldHTML('decider', '決めるのは誰か', 'この場面で、その場で決められるのは誰か。相手像を手がかりに。', rec.decider, '例：相談者本人。ただし家族の合意が要る') +
-      fieldHTML('payer', '払うのは誰か', '決める人と払う人が違う場合は、その人の顔も思い浮かべて。', rec.payer, '例：本人。家計全体に影響する') +
       '<div class="read-field">' +
       '<span class="field-label">相手が一番恐れていることは何か</span>' +
       '<p class="small muted read-hint">この場面で相手が恐れていそうな仮説です。近いものを選ぶか、自分の言葉で書き換えてください。</p>' +

@@ -22,7 +22,7 @@
   }
   function hasRead(id) {
     var r = readData()[id] || {};
-    return !!(r.decider || r.payer || r.fear || r.question);
+    return !!(r.fear || r.question);
   }
   function inProgress(id) {
     var d = draftOf(id);
@@ -66,7 +66,7 @@
     });
   }
 
-  // レッスン：パネルの重さを減らす（任意表示、決める／払うは折りたたみ、沈黙タイマーは回答の後へ）
+  // レッスン：パネルの重さを減らす（任意表示、沈黙タイマーは回答の後へ）
   function fixLesson() {
     var wrap = document.querySelector('.lesson-wrap');
     if (!wrap) return;
@@ -82,22 +82,6 @@
       }
       var intro = panel.querySelector('p.muted');
       if (intro) intro.textContent = '全部埋めなくて大丈夫です。恐れと今日の一問を1つずつ選ぶだけでも、切り返しの質が変わります。分からないところは飛ばしてください。';
-      // 決める／払うの2欄を折りたたみへ（相手像でほぼ分かるため、書くのは任意）
-      var decider = panel.querySelector('#read-decider');
-      var payer = panel.querySelector('#read-payer');
-      if (decider && payer) {
-        var details = document.createElement('details');
-        details.className = 'ux-details';
-        var summary = document.createElement('summary');
-        summary.textContent = '決める人・払う人をメモする（任意）';
-        details.appendChild(summary);
-        var df = decider.closest('.read-field');
-        var pf = payer.closest('.read-field');
-        df.parentNode.insertBefore(details, df);
-        details.appendChild(df);
-        details.appendChild(pf);
-        if (decider.value || payer.value) details.open = true;
-      }
       // 沈黙タイマーは「商談で使う練習」として回答カードの後へ
       var silence = panel.querySelector('.read-silence');
       var answerCard = wrap.querySelector('#answer');
