@@ -14,6 +14,8 @@
   var speakGen = 0;
   var primed = false;
   var audioEl = null;
+  var recogTimer = null;
+  var lastInterimAt = 0;
 
   function pickVoice() {
     if (!canSpeak) return;
@@ -42,7 +44,8 @@
     utterances = [];
     if (canSpeak) window.speechSynthesis.cancel();
     if (audioEl) { try { audioEl.pause(); audioEl.removeAttribute('src'); audioEl.load(); } catch (e) {} audioEl = null; }
-    if (recognition && listening) { try { recognition.stop(); } catch (e) {} }
+    if (recogTimer) { clearTimeout(recogTimer); recogTimer = null; }
+    if (recognition) { try { recognition.abort(); } catch (e) { try { recognition.stop(); } catch (e2) {} } recognition = null; }
     listening = false;
     setStopEnabled(false);
     if (!quiet) setStatus('停止しました。');
@@ -52,7 +55,7 @@
     var wrap = document.querySelector('.lesson-wrap');
     if (!wrap) return '';
     var clone = wrap.cloneNode(true);
-    clone.querySelectorAll('.voice-bar,.voice-field,.lesson-head,.step-bar,.actionbar,.count,.rating,.rating-labels,textarea,button,input').forEach(function (n) { n.remove(); });
+    clone.querySelectorAll('.voice-bar,.voice-field,.read-panel,.home-diff,.lesson-head,.step-bar,.actionbar,.count,.rating,.rating-labels,textarea,button,input').forEach(function (n) { n.remove(); });
     return clone.textContent.replace(/\s+/g, ' ').trim();
   }
 
@@ -192,44 +195,73 @@
   }
 
   function speakInto(fieldId) {
+    if (listening) { setStatus('聞き取り中です…話してください（「停止」で終了）。'); return; }
     if (!Recognition) { setStatus(unsupportedMsg()); return; }
     var field = fieldId ? document.getElementById(fieldId) : document.querySelector('.lesson-wrap textarea[data-field]');
     if (!field) { setStatus('この画面には音声で入力する欄がありません。「聞く」で内容を確認しましょう。'); return; }
     stopAll(true);
-    recognition = new Recognition();
-    recognition.lang = 'ja-JP';
-    recognition.interimResults = true;
-    recognition.continuous = false;
+    var rec;
+    try { rec = new Recognition(); } catch (e) {
+      setStatus('このブラウザでは音声入力に対応していません。テキスト入力をご利用ください。');
+      return;
+    }
+    recognition = rec;
+    rec.lang = 'ja-JP';
+    rec.interimResults = true;
+    rec.continuous = false;
+    rec.maxAlternatives = 1;
     listening = true;
     setStopEnabled(true);
     setStatus('聞き取り中です…話してください（「停止」で終了）。');
-    recognition.onresult = function (ev) {
+    var gotResult = false;
+    function finish(msg) {
+      if (recogTimer) { clearTimeout(recogTimer); recogTimer = null; }
+      listening = false;
+      if (recognition === rec) recognition = null;
+      setStopEnabled(false);
+      if (msg) setStatus(msg);
+    }
+    // 無音・無反応のまま固まらないよう、一定時間で自動停止して案内する
+    recogTimer = setTimeout(function () {
+      try { rec.abort(); } catch (e) {}
+      finish('音声が聞き取れませんでした。もう一度「話す」を押すか、テキスト入力をご利用ください。');
+    }, 8000);
+    rec.onresult = function (ev) {
       var interim = '', finalText = '';
       for (var i = ev.resultIndex; i < ev.results.length; i++) {
         if (ev.results[i].isFinal) finalText += ev.results[i][0].transcript;
         else interim += ev.results[i][0].transcript;
       }
-      if (interim) setStatus('聞き取り中：' + interim);
+      if (interim) {
+        var now = Date.now();
+        if (now - lastInterimAt > 300) { lastInterimAt = now; setStatus('聞き取り中：' + interim); }
+      }
       if (finalText) {
+        gotResult = true;
         field.value = (field.value + finalText).slice(0, 4000);
         field.dispatchEvent(new Event('input', { bubbles: true }));
-        setStatus('回答欄に入力しました。内容を確認・修正してから次へ進んでください。');
+        finish('回答欄に入力しました。内容を確認・修正してから次へ進んでください。');
+        try { rec.stop(); } catch (e) {}
       }
     };
-    recognition.onerror = function (ev) {
-      listening = false; setStopEnabled(false);
+    rec.onerror = function (ev) {
       if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') {
-        setStatus('マイクの許可が得られませんでした。ブラウザの設定でマイクを許可するか、テキスト入力をご利用ください。');
-      } else if (ev.error === 'no-speech') {
-        setStatus('音声が聞き取れませんでした。もう一度「話す」を押すか、テキスト入力をご利用ください。');
+        finish('マイクの許可が得られませんでした。ブラウザの設定でマイクを許可するか、テキスト入力をご利用ください。');
+      } else if (ev.error === 'no-speech' || ev.error === 'audio-capture') {
+        finish('音声が聞き取れませんでした。もう一度「話す」を押すか、テキスト入力をご利用ください。');
+      } else if (ev.error === 'network') {
+        finish('音声入力の通信でエラーが発生しました。テキスト入力をご利用ください。');
       } else if (ev.error !== 'aborted') {
-        setStatus('音声入力でエラーが発生しました。テキスト入力をご利用ください。');
+        finish('音声入力でエラーが発生しました。テキスト入力をご利用ください。');
+      } else {
+        finish(gotResult ? null : '停止しました。');
       }
     };
-    recognition.onend = function () { listening = false; setStopEnabled(false); };
-    try { recognition.start(); } catch (e) {
-      listening = false; setStopEnabled(false);
-      setStatus('音声入力を開始できませんでした。テキスト入力をご利用ください。');
+    rec.onend = function () {
+      if (listening) finish(gotResult ? null : '聞き取りを終了しました。もう一度「話す」を押すか、テキスト入力をご利用ください。');
+    };
+    try { rec.start(); } catch (e) {
+      finish('音声入力を開始できませんでした。テキスト入力をご利用ください。');
     }
   }
 

@@ -21,3 +21,24 @@
 .voice-field{display:none;margin-top:10px}
 .lesson-wrap.voice-on .voice-field{display:block}
 @media(max-width:480px){.voice-toggle{max-width:none}.voice-toggle button{font-size:14px;padding:10px 4px}.voice-actions{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}.voice-actions .voice-btn{padding:10px 4px;font-size:14px}.voice-panel{padding:14px}}
+
+/* 相手を読むパネル＋ホーム差別化訴求 */
+.home-diff{margin:16px 0}
+.home-diff h2{margin:6px 0 10px}
+.home-diff p{margin:0 0 10px}
+.home-diff p:last-child{margin-bottom:0}
+.read-panel{margin:16px 0}
+.read-panel h2{margin:6px 0 8px}
+.read-field{margin-top:16px}
+.read-hint{margin:2px 0 8px}
+.read-field textarea{width:100%;box-sizing:border-box;min-height:64px}
+.read-candidates{display:flex;flex-direction:column;gap:8px;margin:0 0 10px}
+.read-candidate{text-align:left;border:1px solid var(--border);background:#fff;color:var(--ink);border-radius:12px;padding:12px 14px;font-weight:600;line-height:1.5;white-space:normal;overflow-wrap:anywhere}
+.read-candidate.selected{border-color:var(--accent);background:var(--mint)}
+.read-silence{margin-top:20px;padding-top:16px;border-top:1px solid var(--border);display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+.read-silence-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.read-silence-status{font-weight:700;white-space:nowrap}
+.read-listen{margin-top:16px;align-items:center;gap:10px;flex-wrap:wrap}
+.lesson-wrap.voice-on .read-listen{display:flex}
+.read-listen-status{font-weight:600}
+@media(max-width:480px){.read-silence{flex-direction:column;align-items:flex-start}.read-silence-actions{width:100%}.read-candidate{padding:11px 12px;font-size:14px}}
