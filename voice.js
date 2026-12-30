@@ -1,0 +1,175 @@
+// 音声で会話しながら学ぶモード（既存の進捗・回答保存には触れず、UIだけを追加する）
+(function () {
+  'use strict';
+  var Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  var canSpeak = 'speechSynthesis' in window;
+  var mode = 'text';
+  try { if (localStorage.getItem('rapport-learn-mode') === 'voice') mode = 'voice'; } catch (e) {}
+  var recognition = null;
+  var listening = false;
+
+  function statusEl() { return document.querySelector('.voice-status'); }
+  function setStatus(msg) { var el = statusEl(); if (el) el.textContent = msg || ''; }
+  function stopBtn() { return document.querySelector('[data-voice="stop"]'); }
+  function setStopEnabled(on) { var b = stopBtn(); if (b) b.disabled = !on; }
+
+  function unsupportedMsg() {
+    if (!Recognition && !canSpeak) return 'このブラウザでは音声入力・読み上げに対応していません。テキスト入力をご利用ください。';
+    if (!Recognition) return 'このブラウザでは音声入力に対応していません。テキスト入力をご利用ください（「聞く」の読み上げは使えます）。';
+    if (!canSpeak) return 'このブラウザでは読み上げに対応していません。テキストで内容をご確認ください（「話す」は使えます）。';
+    return '';
+  }
+
+  function stopAll(quiet) {
+    if (canSpeak) window.speechSynthesis.cancel();
+    if (recognition && listening) { try { recognition.stop(); } catch (e) {} }
+    listening = false;
+    setStopEnabled(false);
+    if (!quiet) setStatus('停止しました。');
+  }
+
+  function speakText() {
+    var wrap = document.querySelector('.lesson-wrap');
+    if (!wrap) return '';
+    var clone = wrap.cloneNode(true);
+    clone.querySelectorAll('.voice-bar,.voice-field,.lesson-head,.step-bar,.actionbar,.count,.rating,.rating-labels,textarea,button,input').forEach(function (n) { n.remove(); });
+    return clone.textContent.replace(/\s+/g, ' ').trim();
+  }
+
+  function listen() {
+    if (!canSpeak) { setStatus(unsupportedMsg()); return; }
+    stopAll(true);
+    var text = speakText();
+    if (!text) { setStatus('読み上げる内容がありません。'); return; }
+    var u = new SpeechSynthesisUtterance(text);
+    u.lang = 'ja-JP';
+    u.rate = 0.95;
+    var ja = window.speechSynthesis.getVoices().filter(function (v) { return v.lang && v.lang.indexOf('ja') === 0; })[0];
+    if (ja) u.voice = ja;
+    u.onend = u.onerror = function () { setStopEnabled(false); setStatus('読み上げが終わりました。「話す」で答えてみましょう。'); };
+    window.speechSynthesis.speak(u);
+    setStopEnabled(true);
+    setStatus('読み上げ中です…「停止」で止められます。');
+  }
+
+  function speakInto(fieldId) {
+    if (!Recognition) { setStatus(unsupportedMsg()); return; }
+    var field = fieldId ? document.getElementById(fieldId) : document.querySelector('.lesson-wrap textarea[data-field]');
+    if (!field) { setStatus('この画面には音声で入力する欄がありません。「聞く」で内容を確認しましょう。'); return; }
+    stopAll(true);
+    recognition = new Recognition();
+    recognition.lang = 'ja-JP';
+    recognition.interimResults = true;
+    recognition.continuous = false;
+    listening = true;
+    setStopEnabled(true);
+    setStatus('聞き取り中です…話してください（「停止」で終了）。');
+    recognition.onresult = function (ev) {
+      var interim = '', finalText = '';
+      for (var i = ev.resultIndex; i < ev.results.length; i++) {
+        if (ev.results[i].isFinal) finalText += ev.results[i][0].transcript;
+        else interim += ev.results[i][0].transcript;
+      }
+      if (interim) setStatus('聞き取り中：' + interim);
+      if (finalText) {
+        field.value = (field.value + finalText).slice(0, 4000);
+        field.dispatchEvent(new Event('input', { bubbles: true }));
+        setStatus('回答欄に入力しました。内容を確認・修正してから次へ進んでください。');
+      }
+    };
+    recognition.onerror = function (ev) {
+      listening = false; setStopEnabled(false);
+      if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') {
+        setStatus('マイクの許可が得られませんでした。ブラウザの設定でマイクを許可するか、テキスト入力をご利用ください。');
+      } else if (ev.error === 'no-speech') {
+        setStatus('音声が聞き取れませんでした。もう一度「話す」を押すか、テキスト入力をご利用ください。');
+      } else if (ev.error !== 'aborted') {
+        setStatus('音声入力でエラーが発生しました。テキスト入力をご利用ください。');
+      }
+    };
+    recognition.onend = function () { listening = false; setStopEnabled(false); };
+    try { recognition.start(); } catch (e) {
+      listening = false; setStopEnabled(false);
+      setStatus('音声入力を開始できませんでした。テキスト入力をご利用ください。');
+    }
+  }
+
+  function applyMode() {
+    var wrap = document.querySelector('.lesson-wrap');
+    if (!wrap) return;
+    wrap.classList.toggle('voice-on', mode === 'voice');
+    wrap.querySelectorAll('[data-voice-mode]').forEach(function (b) {
+      var on = b.dataset.voiceMode === mode;
+      b.classList.toggle('selected', on);
+      b.setAttribute('aria-pressed', String(on));
+    });
+    var panel = wrap.querySelector('.voice-panel');
+    if (panel) panel.hidden = mode !== 'voice';
+    if (mode === 'voice') {
+      var msg = unsupportedMsg();
+      if (msg) setStatus(msg);
+      var listenBtn = wrap.querySelector('[data-voice="listen"]');
+      var speakBtn = wrap.querySelector('[data-voice="speak"]');
+      if (listenBtn) listenBtn.disabled = !canSpeak;
+      if (speakBtn) {
+        speakBtn.disabled = !Recognition;
+        speakBtn.hidden = !wrap.querySelector('textarea[data-field]');
+      }
+      wrap.querySelectorAll('[data-voice-speak]').forEach(function (b) { b.disabled = !Recognition; });
+    } else {
+      stopAll(true);
+    }
+  }
+
+  function inject() {
+    var wrap = document.querySelector('.lesson-wrap');
+    if (!wrap) { stopAll(true); return; }
+    if (wrap.querySelector('.voice-bar')) return;
+    var bar = document.createElement('div');
+    bar.className = 'voice-bar';
+    bar.innerHTML =
+      '<div class="voice-toggle" role="group" aria-label="学習モード">' +
+      '<button type="button" data-voice-mode="text" aria-pressed="true">テキストで学ぶ</button>' +
+      '<button type="button" data-voice-mode="voice" aria-pressed="false">音声で会話する</button></div>' +
+      '<div class="voice-panel" hidden>' +
+      '<p class="voice-guide">「聞く」で問いや解説を聞き、「話す」で答えましょう。認識結果は回答欄に入るので、確認・修正してから次へ進めます。</p>' +
+      '<div class="voice-actions">' +
+      '<button type="button" class="btn secondary sm voice-btn" data-voice="listen">🔊 聞く</button>' +
+      '<button type="button" class="btn secondary sm voice-btn" data-voice="speak">🎤 話す</button>' +
+      '<button type="button" class="btn secondary sm voice-btn" data-voice="stop" disabled>■ 停止</button></div>' +
+      '<p class="voice-status" aria-live="polite"></p></div>';
+    var stepBar = wrap.querySelector('.step-bar');
+    if (stepBar) wrap.insertBefore(bar, stepBar); else wrap.insertBefore(bar, wrap.firstChild);
+    wrap.querySelectorAll('textarea[data-field]').forEach(function (field) {
+      var row = document.createElement('div');
+      row.className = 'voice-field';
+      row.innerHTML = '<button type="button" class="btn secondary sm voice-btn" data-voice-speak="' + field.id + '">🎤 この欄に話す</button>';
+      var count = document.getElementById(field.id + '-count');
+      var anchor = count || field;
+      anchor.parentNode.insertBefore(row, anchor.nextSibling);
+    });
+    applyMode();
+  }
+
+  document.addEventListener('click', function (e) {
+    var modeBtn = e.target.closest('[data-voice-mode]');
+    if (modeBtn) {
+      mode = modeBtn.dataset.voiceMode;
+      try { localStorage.setItem('rapport-learn-mode', mode); } catch (err) {}
+      applyMode();
+      return;
+    }
+    var fieldBtn = e.target.closest('[data-voice-speak]');
+    if (fieldBtn && !fieldBtn.disabled) { speakInto(fieldBtn.dataset.voiceSpeak); return; }
+    var btn = e.target.closest('[data-voice]');
+    if (!btn || btn.disabled) return;
+    if (btn.dataset.voice === 'listen') listen();
+    else if (btn.dataset.voice === 'speak') speakInto(null);
+    else if (btn.dataset.voice === 'stop') stopAll(false);
+  });
+
+  window.addEventListener('hashchange', function () { stopAll(true); });
+  var app = document.getElementById('app');
+  if (app) new MutationObserver(function () { inject(); }).observe(app, { childList: true, subtree: true });
+  inject();
+})();
