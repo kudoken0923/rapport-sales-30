@@ -13,6 +13,7 @@
   var utterances = [];
   var speakGen = 0;
   var primed = false;
+  var audioEl = null;
 
   function pickVoice() {
     if (!canSpeak) return;
@@ -40,6 +41,7 @@
     speakGen++;
     utterances = [];
     if (canSpeak) window.speechSynthesis.cancel();
+    if (audioEl) { try { audioEl.pause(); audioEl.removeAttribute('src'); audioEl.load(); } catch (e) {} audioEl = null; }
     if (recognition && listening) { try { recognition.stop(); } catch (e) {} }
     listening = false;
     setStopEnabled(false);
@@ -87,7 +89,55 @@
     } catch (e) {}
   }
 
+  function audioSrc() {
+    var wrap = document.querySelector('.lesson-wrap');
+    if (!wrap) return '';
+    if (wrap.querySelector('.done-banner')) return 'audio/done.mp3';
+    var pill = wrap.querySelector('.lesson-meta .pill');
+    var m = pill && pill.textContent.match(/DAY\s*(\d+)/);
+    if (!m) return '';
+    var units = wrap.querySelectorAll('.step-bar .step-unit');
+    var step = 1;
+    units.forEach(function (u, i) { if (u.classList.contains('active')) step = i + 1; });
+    var day = ('0' + m[1]).slice(-2);
+    return 'audio/day' + day + '-step' + step + '.mp3';
+  }
+
   function listen() {
+    var src = audioSrc();
+    if (src) {
+      stopAll(true);
+      var gen = ++speakGen;
+      audioEl = new Audio(src);
+      audioEl.preload = 'auto';
+      setStatus('読み上げを開始しています…');
+      setStopEnabled(true);
+      audioEl.onplaying = function () {
+        if (gen !== speakGen) return;
+        setStatus('読み上げ中です…「停止」で止められます。');
+      };
+      audioEl.onended = function () {
+        if (gen !== speakGen) return;
+        setStopEnabled(false);
+        setStatus('読み上げが終わりました。「話す」で答えてみましょう。');
+      };
+      audioEl.onerror = function () {
+        if (gen !== speakGen) return;
+        audioEl = null;
+        listenFallback();
+      };
+      var pr = audioEl.play();
+      if (pr && pr.catch) pr.catch(function () {
+        if (gen !== speakGen) return;
+        setStopEnabled(false);
+        setStatus('読み上げを開始できませんでした。iPhoneのマナーモードを解除し、音量を上げてから、もう一度「聞く」を押してください。');
+      });
+      return;
+    }
+    listenFallback();
+  }
+
+  function listenFallback() {
     if (!canSpeak) { setStatus(unsupportedMsg()); return; }
     var text = speakText();
     if (!text) { setStatus('読み上げる内容がありません。'); return; }
@@ -199,7 +249,7 @@
       if (msg) setStatus(msg);
       var listenBtn = wrap.querySelector('[data-voice="listen"]');
       var speakBtn = wrap.querySelector('[data-voice="speak"]');
-      if (listenBtn) listenBtn.disabled = !canSpeak;
+      if (listenBtn) listenBtn.disabled = false;
       if (speakBtn) {
         speakBtn.disabled = !Recognition;
         speakBtn.hidden = !wrap.querySelector('textarea[data-field]');
