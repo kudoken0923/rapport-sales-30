@@ -5,7 +5,6 @@
 (function () {
   'use strict';
   var KEY = 'rapport-read-v1';
-  var silenceTimer = null;
   var panelAudio = null;
 
   // scene: 場面名 / partner: 今日の相手像（決める・払うを考える手がかり）
@@ -171,7 +170,7 @@
     sec.innerHTML =
       '<div class="eyebrow">このトレーニングの違い</div>' +
       '<h2>相手を読むところで終わらせない。売り込まずに選ばれる対話まで。</h2>' +
-      '<p>毎日のレッスンは、その日の場面に即した相手像で「決めるのは誰か」「払うのは誰か」を確かめたうえで、「相手が一番恐れていることは何か」を考え、提案の話に入る前に一問だけ聞いて、黙って待つ練習から始まります。書いた恐れと一問は、解説と完了画面で振り返れます。</p>' +
+      '<p>毎日のレッスンは、その日の場面に即した相手像で「決めるのは誰か」「払うのは誰か」を確かめたうえで、「相手が一番恐れていることは何か」を考え、提案の話に入る前に一問だけ聞いて、すぐに補足せず相手の言葉を待つところから始まります。書いた恐れと一問は、解説と完了画面で振り返れます。</p>' +
       '<p>そのうえで、終盤の4場面——提案の切り出し、価格の見せ方、持ち帰りへの返し方、別れ際の一言——を順番に身につけます。読む力と、選ばれる伝え方。その両方を1日10分で磨く30日間です。</p>';
     hero.parentNode.insertBefore(sec, hero.nextSibling);
   }
@@ -240,12 +239,6 @@
       '<p><strong>このDayで鍛える一手</strong></p>' +
       '<p>' + esc(d.move) + '</p>' +
       '</div>' +
-      '<div class="read-silence">' +
-      '<div><strong>黙って待つ練習</strong><p class="small muted read-hint">今日の一問を聞いたら、すぐに補足しない。5秒だけ黙って、相手の言葉を待ちます。</p></div>' +
-      '<div class="read-silence-actions">' +
-      '<button type="button" class="btn secondary sm voice-btn" data-read-silence>5秒、黙って待つ</button>' +
-      '<span class="read-silence-status" aria-live="polite"></span>' +
-      '</div></div>' +
       '<div class="read-listen voice-field read-voice">' +
       '<button type="button" class="btn secondary sm voice-btn" data-read-listen>🔊 このパネルの案内を聞く</button>' +
       '<span class="read-listen-status" aria-live="polite"></span>' +
@@ -295,7 +288,7 @@
       '<div class="eyebrow">相手を読む · 今日の持ち帰り</div>' +
       '<h2>' + esc(d.scene) + 'で読んだ相手</h2>' +
       recallHTML(rec, d) +
-      '<p class="muted">次の商談では、提案の前にこの一問を聞いて、5秒黙って待つところから試してみてください。恐れの仮説は、相手の答えで確かめて初めて使える材料になります。</p>';
+      '<p class="muted">次の商談では、提案の前にこの一問を聞いて、すぐに補足せず相手の言葉を待つところから試してみてください。恐れの仮説は、相手の答えで確かめて初めて使える材料になります。</p>';
     var banner = wrap.querySelector('.done-banner');
     if (banner && banner.nextSibling) wrap.insertBefore(sec, banner.nextSibling);
     else wrap.appendChild(sec);
@@ -342,26 +335,6 @@
     }
   });
 
-  function startSilence(btn) {
-    var panel = btn.closest('.read-panel');
-    var status = panel && panel.querySelector('.read-silence-status');
-    if (silenceTimer) clearInterval(silenceTimer);
-    var remain = 5;
-    btn.disabled = true;
-    if (status) status.textContent = '黙って待つ… あと' + remain + '秒';
-    silenceTimer = setInterval(function () {
-      remain--;
-      if (remain > 0) {
-        if (status) status.textContent = '黙って待つ… あと' + remain + '秒';
-      } else {
-        clearInterval(silenceTimer);
-        silenceTimer = null;
-        btn.disabled = false;
-        if (status) status.textContent = '完了。相手の言葉を待ち切れました。';
-      }
-    }, 1000);
-  }
-
   function listenPanel(btn) {
     var panel = btn.closest('.read-panel');
     var status = panel && panel.querySelector('.read-listen-status');
@@ -395,14 +368,11 @@
       }
       return;
     }
-    var silenceBtn = e.target.closest('[data-read-silence]');
-    if (silenceBtn && !silenceBtn.disabled) { startSilence(silenceBtn); return; }
     var listenBtn = e.target.closest('[data-read-listen]');
     if (listenBtn && !listenBtn.disabled) { listenPanel(listenBtn); return; }
   });
 
   window.addEventListener('hashchange', function () {
-    if (silenceTimer) { clearInterval(silenceTimer); silenceTimer = null; }
     if (panelAudio) { try { panelAudio.pause(); } catch (e) {} panelAudio = null; }
   });
 

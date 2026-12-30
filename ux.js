@@ -66,7 +66,7 @@
     });
   }
 
-  // レッスン：パネルの重さを減らす（任意表示、沈黙タイマーは回答の後へ）
+  // レッスン：パネルの重さを減らす（任意表示）
   function fixLesson() {
     var wrap = document.querySelector('.lesson-wrap');
     if (!wrap) return;
@@ -82,19 +82,6 @@
       }
       var intro = panel.querySelector('p.muted');
       if (intro) intro.textContent = '全部埋めなくて大丈夫です。恐れと今日の一問を1つずつ選ぶだけでも、切り返しの質が変わります。分からないところは飛ばしてください。';
-      // 沈黙タイマーは「商談で使う練習」として回答カードの後へ
-      var silence = panel.querySelector('.read-silence');
-      var answerCard = wrap.querySelector('#answer');
-      if (silence && answerCard) {
-        var card = answerCard.closest('.card');
-        if (card && card.parentNode) {
-          var holder = document.createElement('section');
-          holder.className = 'card';
-          holder.innerHTML = '<h2>商談で使う練習<span class="ux-optional">任意</span></h2>';
-          holder.appendChild(silence);
-          card.parentNode.insertBefore(holder, card.nextSibling);
-        }
-      }
     }
     // ステップ2・3の振り返りは折りたたみ（必要な時だけ開く）
     var reflect = wrap.querySelector('.read-reflect:not(.read-done)');
@@ -120,11 +107,6 @@
     if (listen && !listen.dataset.uxListen) {
       listen.dataset.uxListen = '1';
       listen.textContent = '🔊 このステップを聞く';
-    }
-    var timerBtn = document.getElementById('timer-toggle');
-    if (timerBtn && !timerBtn.dataset.uxTimer) {
-      timerBtn.dataset.uxTimer = '1';
-      timerBtn.title = '任意です。押さなくても進められます';
     }
   }
 
